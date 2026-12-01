@@ -143,7 +143,7 @@ func TestViMarkup(t *testing.T) {
 		"bq. цитата\n" +
 		"{code:go}\nfunc main() {\n\treturn\n}\n{code}\n" +
 		"||A||B||\n|1|[x|https://y]|\n" +
-		"----\n!shot.png|thumbnail!\n\n"
+		"----\n!shot.png|thumbnail!\nсм. !скрин ошибки.png! — тут!\n\n"
 	var got []string
 	for _, l := range renderMarkup(parseMarkup(src), 60) {
 		got = append(got, strings.TrimRight(sgr.ReplaceAllString(l, ""), " "))
@@ -167,6 +167,7 @@ func TestViMarkup(t *testing.T) {
 		"1 │ x (https://y)",
 		strings.Repeat("─", 60),
 		"[изображение shot.png]",
+		"см. [изображение скрин ошибки.png] — тут!",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

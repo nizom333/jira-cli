@@ -281,6 +281,23 @@ func (m *viModel) detailLines(k string, w int, full bool) []string {
 		}
 	}
 
+	if len(s.Attachments) > 0 {
+		blank()
+		section(fmt.Sprintf("Вложения · %d", len(s.Attachments)))
+		for _, at := range s.Attachments {
+			size := humanSize(at.Size)
+			sw := textWidth(size)
+			num := strconv.Itoa(at.N) + ". "
+			nw := textWidth(num)
+			style := ""
+			if at.image() {
+				style = color("36")
+			}
+			row(seg(styleDim, num, nw), seg(style, at.Name, max(1, iw-nw-sw-1)), " ", seg(styleDim, size, sw))
+		}
+		row(seg(styleDim, "f — скачать и открыть", iw))
+	}
+
 	if len(s.Comments) > 0 {
 		blank()
 		title := fmt.Sprintf("Комментарии · %d", s.CommentsTotal)
@@ -373,7 +390,7 @@ var (
 	reMention = regexp.MustCompile(`\[~([^\[\]]+)\]`)
 	reColor   = regexp.MustCompile(`\{color(:[^}]*)?\}`)
 	reMono    = regexp.MustCompile(`\{\{(.+?)\}\}`)
-	reImage   = regexp.MustCompile(`!([^!\s|]+\.[A-Za-z0-9]+)(\|[^!]*)?!`)
+	reImage   = regexp.MustCompile(`!([^!|\s][^!|\n]*?\.[A-Za-z0-9]{2,5})(\|[^!]*)?!`) // имя бывает с пробелами
 	reBold    = regexp.MustCompile(`(^|[\s(\[])\*(\S|\S[^*]*?\S)\*($|[\s.,;:!?)\]])`)
 )
 

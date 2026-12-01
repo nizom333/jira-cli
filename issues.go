@@ -147,24 +147,25 @@ type showComment struct {
 
 // showResult — результат show.
 type showResult struct {
-	Assignee             string        `json:"assignee"`
-	Comments             []showComment `json:"comments"` // последние --comments, [] если нет
-	CommentsTotal        int           `json:"comments_total"`
-	Created              string        `json:"created"`
-	Description          string        `json:"description"`
-	DescriptionTruncated bool          `json:"description_truncated"`
-	Estimate             duration      `json:"estimate_h"`
-	Key                  string        `json:"key"`
-	Parent               *showParent   `json:"parent,omitempty"`
-	Priority             string        `json:"priority"`
-	Remaining            duration      `json:"remaining_h"`
-	Reporter             string        `json:"reporter"`
-	Resolved             string        `json:"resolved"` // "" — не закрыта
-	Spent                duration      `json:"spent_h"`
-	Status               string        `json:"status"`
-	Summary              string        `json:"summary"`
-	Type                 string        `json:"type"`
-	Updated              string        `json:"updated"`
+	Assignee             string           `json:"assignee"`
+	Attachments          []showAttachment `json:"attachments"` // [] если нет
+	Comments             []showComment    `json:"comments"`    // последние --comments, [] если нет
+	CommentsTotal        int              `json:"comments_total"`
+	Created              string           `json:"created"`
+	Description          string           `json:"description"`
+	DescriptionTruncated bool             `json:"description_truncated"`
+	Estimate             duration         `json:"estimate_h"`
+	Key                  string           `json:"key"`
+	Parent               *showParent      `json:"parent,omitempty"`
+	Priority             string           `json:"priority"`
+	Remaining            duration         `json:"remaining_h"`
+	Reporter             string           `json:"reporter"`
+	Resolved             string           `json:"resolved"` // "" — не закрыта
+	Spent                duration         `json:"spent_h"`
+	Status               string           `json:"status"`
+	Summary              string           `json:"summary"`
+	Type                 string           `json:"type"`
+	Updated              string           `json:"updated"`
 }
 
 func (s *showResult) text(w io.Writer) {
@@ -187,6 +188,12 @@ func (s *showResult) text(w io.Writer) {
 			fmt.Fprintln(w, "… (обрезано, --full)")
 		}
 	}
+	if len(s.Attachments) > 0 {
+		fmt.Fprintf(w, "\nвложения (%d, скачать — jira download %s N):\n", len(s.Attachments), oneLine(s.Key))
+		for _, at := range s.Attachments {
+			fmt.Fprintf(w, "%d\t%s\t%s\t%s\n", at.N, oneLine(at.Name), humanSize(at.Size), at.URL)
+		}
+	}
 	if len(s.Comments) > 0 {
 		fmt.Fprintf(w, "\nкомментарии (%d из %d):\n", len(s.Comments), s.CommentsTotal)
 		for _, cm := range s.Comments {
@@ -196,7 +203,7 @@ func (s *showResult) text(w io.Writer) {
 }
 
 // showFields — поля задачи, которые читает show.
-const showFields = "summary,description,status,issuetype,priority,project,assignee,reporter,created,updated,resolutiondate,timetracking,parent,comment"
+const showFields = "summary,description,status,issuetype,priority,project,assignee,reporter,created,updated,resolutiondate,timetracking,parent,comment,attachment"
 
 func cmdShow(c *Client, a Args) (result, error) {
 	nc := 3
@@ -243,7 +250,8 @@ func loadShow(c *Client, key string, nc int, full bool) (*showResult, error) {
 		Remaining: f.TimeTracking.RemainingEstimate,
 		Created:   day(f.Created), Updated: day(f.Updated),
 		Description: desc, DescriptionTruncated: cut, CommentsTotal: f.Comment.Total,
-		Comments: make([]showComment, 0, len(cs)),
+		Attachments: showAttachments(c.base, f.Attachment),
+		Comments:    make([]showComment, 0, len(cs)),
 	}
 	if f.ResolutionDate != "" {
 		s.Resolved = day(f.ResolutionDate)

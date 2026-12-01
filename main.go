@@ -30,11 +30,16 @@ const usage = `jira — CLI к Jira Data Center
                                      active — задачи всех активных, и просроченных; ID — задачи спринта.
                                      Задачи — всех исполнителей; --user — одного, --open — незакрытые.
   jira show KEY [--comments 3] [--full]
+                                     с вложениями: номер, имя, размер, ссылка
+  jira download KEY [ИМЯ|N ...] [--dir D]
+                                     скачать вложения (без ИМЯ — все) в D или в папку кэша ОС;
+                                     вывод: ПУТЬ<TAB>РАЗМЕР
   jira vi [--project P] [--sprint now|active|ID] [--user U] [-n 100]
                                      интерактивно, нужен терминал: мои задачи списком и канбаном
                                      (незакрытые и закрытые за 14 дней; со --sprint — все задачи
                                      спринта); закрыть, статус, оценка, списание, комментарий,
-                                     исполнитель; p — проект, u — мои/вся команда, ? — все клавиши.
+                                     исполнитель; f — открыть вложение; p — проект,
+                                     u — мои/вся команда, ? — все клавиши.
   jira create --project P --summary S [--type T] [--desc D|-]
               [--estimate 4h] [--assignee U|me|none] [--yes]
   jira assign KEY U|me|none [--yes]
@@ -48,7 +53,8 @@ const usage = `jira — CLI к Jira Data Center
 
   --json   сжатый JSON вместо текста — только me, ls, q, sprint, show, report
            (команды записи --json не принимают: «неизвестный флаг»).
-           show --json: + resolved, parent {key, summary}, description_truncated, comments ([] если нет).
+           show --json: + resolved, parent {key, summary}, description_truncated, comments ([] если нет),
+           attachments [{n, name, size, mime, url}] ([] если нет; size — байты).
   Ошибка до запроса к Jira: лишний или пустой аргумент, неизвестный или повторённый флаг,
            флаг без нужного значения, пустое значение флага или значение не того формата
            (--assignee "", -n 0, --date 2026-13-01), значение у флага-переключателя (--yes=false),
@@ -135,6 +141,7 @@ type Issue struct {
 			Total    int       `json:"total"`
 			Worklogs []Worklog `json:"worklogs"`
 		} `json:"worklog"`
+		Attachment []Attachment `json:"attachment"`
 	} `json:"fields"`
 }
 
@@ -374,6 +381,7 @@ var commands = map[string]command{
 	"q":        {fn: cmdQuery, flags: flags("n="), args: arity{1, many}, json: true, needsClient: true},
 	"sprint":   {fn: cmdSprint, flags: flags("project=", "user=", "open", "n="), args: arity{0, 1}, json: true, needsClient: true},
 	"show":     {fn: cmdShow, flags: flags("comments=", "full"), args: arity{1, 1}, json: true, needsClient: true},
+	"download": {fn: cmdDownload, flags: flags("dir="), args: arity{1, many}, needsClient: true},
 	"vi":       {fn: cmdVi, flags: flags("project=", "sprint=", "user=", "n="), needsClient: true},
 	"report":   {fn: cmdReport, flags: flags("project=", "user=", "by="), args: arity{0, 1}, json: true, needsClient: true},
 	"create":   {fn: cmdCreate, flags: flags("project=", "summary=", "type=", "desc=", "estimate=", "assignee=", "yes"), needsClient: true},

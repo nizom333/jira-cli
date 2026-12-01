@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strconv"
@@ -422,6 +423,19 @@ type viDetail struct {
 	err  error
 }
 
+// viAttachments — вложения задачи для f.
+type viAttachments struct {
+	key  string
+	list []Attachment
+	err  error
+}
+
+// viOpened — вложение скачано и открыто (или нет).
+type viOpened struct {
+	note string
+	err  error
+}
+
 // viWait — пауза в листании прошла: если выбор всё ещё на key, загрузить его подробности.
 type viWait struct{ key string }
 
@@ -475,6 +489,16 @@ func (m *viModel) step(ms msg) cmd {
 		m.fetching = ""
 		if v.gen == m.detailGen { // иначе задача менялась, пока шёл запрос: ответ мог устареть
 			m.details[v.key] = &viDet{show: v.show, err: v.err}
+		}
+	case viAttachments:
+		m.busy = ""
+		return m.onAttachments(v)
+	case viOpened:
+		m.busy = ""
+		if v.err != nil {
+			m.flashErr(v.err.Error())
+		} else {
+			m.flash(v.note)
 		}
 	case viWait:
 		if v.key != m.waiting {
@@ -745,6 +769,8 @@ func (m *viModel) actionKey(k key) cmd {
 		return m.withIssue(m.askComment)
 	case k.is('a'):
 		return m.withIssue(m.askAssignee)
+	case k.is('f'):
+		return m.withIssue(m.fetchAttachments)
 	case k.is('o'):
 		if is, ok := m.current(); ok {
 			u := m.c.base + "/browse/" + url.PathEscape(is.Key)
@@ -1053,6 +1079,62 @@ func (m *viModel) askFilter() {
 		m.filter = ""
 		m.fixSel()
 	}
+}
+
+// ---------- вложения ----------
+
+func (m *viModel) fetchAttachments(is viIssue) cmd {
+	c, k := m.c, is.Key
+	return m.run("вложения "+k, func() msg {
+		list, err := c.attachments(k)
+		return viAttachments{key: k, list: list, err: err}
+	})
+}
+
+// onAttachments — одно вложение открывается сразу, из нескольких — выбор.
+func (m *viModel) onAttachments(v viAttachments) cmd {
+	switch {
+	case v.err != nil:
+		m.flashErr(v.err.Error())
+		return nil
+	case len(v.list) == 0:
+		m.flash("у " + v.key + " нет вложений")
+		return nil
+	case len(v.list) == 1:
+		return m.openAttachment(v.key, v.list, 0)
+	}
+	items := make([]pickItem, len(v.list))
+	for i, a := range v.list {
+		items[i] = pickItem{label: a.Filename, note: humanSize(a.Size), value: strconv.Itoa(i)}
+	}
+	m.picker = &viPicker{title: "Вложения " + v.key + " — скачать и открыть", items: items, search: len(items) > 9,
+		choose: func(it pickItem) cmd {
+			i, _ := strconv.Atoi(it.value)
+			return m.openAttachment(v.key, v.list, i)
+		}}
+	return nil
+}
+
+// openAttachment скачивает вложение i в папку кэша (уже скачанное того же размера — не заново)
+// и открывает программой по умолчанию: картинки — в просмотрщике.
+func (m *viModel) openAttachment(key string, list []Attachment, i int) cmd {
+	c, open, a, name := m.c, m.open, list[i], fileNames(list)[i]
+	return m.run("скачивание "+a.Filename, func() msg {
+		dir, err := attachmentsDir(key)
+		if err != nil {
+			return viOpened{err: err}
+		}
+		path := filepath.Join(dir, name)
+		if fi, err := os.Stat(path); err != nil || fi.Size() != a.Size {
+			if path, err = c.download(a, dir, name); err != nil {
+				return viOpened{err: err}
+			}
+		}
+		if err := open(path); err != nil {
+			return viOpened{err: fmt.Errorf("не открыть %s: %w", path, err)}
+		}
+		return viOpened{note: "открыто: " + path}
+	})
 }
 
 // ---------- проекты ----------

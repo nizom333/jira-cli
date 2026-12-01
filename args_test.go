@@ -56,6 +56,9 @@ func TestArgsRejectedBeforeJira(t *testing.T) {
 		{[]string{"vi", "--sprint", ""}, "--sprint: пустое значение"},
 		{[]string{"vi", "PROJ"}, `лишний аргумент "PROJ" (использование: jira vi [--project P] [--sprint now|active|ID] [--user U] [-n 100])`},
 		{[]string{"vi", "--json"}, "неизвестный флаг --json"},
+		{[]string{"download"}, "использование: jira download KEY [ИМЯ|N ...] [--dir D]"},
+		{[]string{"download", "K-1", "--dir", ""}, "--dir: пустое значение"},
+		{[]string{"download", "K-1", "--json"}, "неизвестный флаг --json"},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			fj := newFakeJira(t, routes{})

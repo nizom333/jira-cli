@@ -20,3 +20,5 @@ jira-cli
 
 # слова не для публикации — их проверяет public_test.go
 .private-words
+fakejira
+server.log

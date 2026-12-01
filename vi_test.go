@@ -581,7 +581,9 @@ func TestViViewFitsWindowAndStripsControls(t *testing.T) {
 		Estimate: 3600, Spent: 7200, Remaining: 1800, Created: "2026-11-01", Updated: "2026-11-19",
 		Parent:      &showParent{Key: "K-0", Summary: "эпик\x1b[0m"},
 		Description: "h1. Заголовок\x1b[2J\n* пункт [ссылка|https://e.x/\x1b]8;;]\n{code}\nкод\tс табом \x1b[31m 日本\n{code}\n|a|b|\nописание\tс табом",
-		Comments:    []showComment{{Author: "petr\x1b[1m", Date: "2026-11-19", Body: "bq. цитата\x07"}}, CommentsTotal: 3}}
+		Comments:    []showComment{{Author: "petr\x1b[1m", Date: "2026-11-19", Body: "bq. цитата\x07"}}, CommentsTotal: 3,
+		Attachments: []showAttachment{{N: 1, Name: "скрин\x1b[2J 日本語 очень длинное имя файла картинки для проверки ширины.png", Size: 2048, Mime: "image/png"},
+			{N: 12, Name: "a.pdf", Size: 5 << 30}}}}
 	m.details["K-2"] = &viDet{err: errors.New("нет доступа\x1b[2J")}
 	setups := map[string]func(){
 		"list":          func() { m.mode, m.screen, m.preview = viList, scrMain, false },
